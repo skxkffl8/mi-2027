@@ -96,6 +96,7 @@ dialog form{display:grid;gap:14px}dialog .field{width:100%}dialog label{font-wei
 <div id="toast" role="status" hidden><span></span><button class="link" hidden>Deshacer</button></div>
 <script src="temas.js"></script>
 <script>
+'use strict'; // sin esto, la función open de abajo sustituye a window.open y no se abre la ventana de Google
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const p2=n=>String(n).padStart(2,'0'),mk=(y,m,d)=>`${y}-${p2(m)}-${p2(d)}`,key=d=>mk(d.getFullYear(),d.getMonth()+1,d.getDate());
@@ -189,8 +190,14 @@ async function firebase(){
   $('who').textContent=`Tu diario se guarda en la cuenta ${u.email||'de Google'} y se sincroniza entre tus dispositivos.`;
   const s=D.doc(db,'users',u.uid,'ajustes','diario'),q=D.collection(db,'users',u.uid,'diario');
   attach(u.uid,{entries:{doc:id=>wrap(D.doc(q,id)),onSnapshot:listen(q)},settings:{...wrap(s,{merge:true}),onSnapshot:listen(s)}})});
- $('login').onclick=async()=>{try{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});await U.signInWithPopup(auth,g)}catch(e){
-  if(!/popup-closed|cancelled-popup/.test(e?.code))toast({'auth/popup-blocked':'El navegador ha bloqueado la ventana de Google. Permítela y vuelve a probar.','auth/unauthorized-domain':'Falta autorizar esta dirección en Firebase: Authentication, Configuración, Dominios autorizados.'}[e?.code]||'No se pudo entrar. Vuelve a intentarlo.')}};
+ // La ventana se abre en el mismo toque y luego se lleva a Google: si Firebase tarda en cargar, el navegador la bloquearía
+ $('login').onclick=async()=>{const abrir=window.open,w=abrir.call(window,'','_blank','width=500,height=640');
+  if(!w)return toast('El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para esta página y vuelve a probar.');
+  try{w.document.title='Entrar con Google';w.document.body.textContent='Abriendo Google…'}catch{}
+  let usada=false;window.open=u=>{usada=true;w.location.href=u;return w};$('login').disabled=true;
+  try{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});await U.signInWithPopup(auth,g)}catch(e){
+  if(!/popup-closed|cancelled-popup/.test(e?.code))toast({'auth/popup-blocked':'El navegador ha bloqueado la ventana de Google. Permítela y vuelve a probar.','auth/unauthorized-domain':'Falta autorizar esta dirección en Firebase: Authentication, Configuración, Dominios autorizados.'}[e?.code]||'No se pudo entrar. Vuelve a intentarlo.')}
+  finally{window.open=abrir;$('login').disabled=false;if(!usada)w.close()}};
  $('logout').onclick=()=>{if(Object.keys(P).length)return toast('Quedan cambios sin subir. Espera a que se guarden para cerrar sesión.');U.signOut(auth).catch(()=>toast('No se pudo cerrar la sesión.'))}}
 async function connect(){
  if(!window.claude?.use)return firebase();
