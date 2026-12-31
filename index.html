@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Mi diario</title>
-<meta name="claude:search" content="Diario personal en español, sin límite de años: cada año es un cuaderno en una estantería y se pueden añadir años pasados o futuros. Una página por día, con uno de los 365 temas para escribir (en español o inglés) o en escritura libre, con título, texto, estado de ánimo y marcapáginas, calendario anual, recuerdos del mismo día en otros años, buscador y copia de seguridad. Aspecto de diario antiguo: cuero, papel ocre y dorados. Journal, daily diary, mood tracker.">
+<meta name="claude:search" content="Diario personal en español, sin límite de años: cada año es un cuaderno en una estantería y se pueden añadir años pasados o futuros. Una página por día, con uno de los 365 temas para escribir (en español o inglés) o en escritura libre, con título, texto, estado de ánimo y marcapáginas, calendario anual, recuerdos del mismo día en otros años, buscador, copia de seguridad y un Grateful Jar con un papelito de gratitud por semana. Aspecto de diario antiguo: cuero, papel ocre y dorados. Journal, daily diary, mood tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icono-512.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Yeseva+One&display=swap" rel="stylesheet">
@@ -64,6 +64,20 @@ dialog{width:min(440px,calc(100% - 24px));border:1px solid var(--filo);border-ra
 dialog form{display:grid;gap:14px}dialog .field{width:100%}dialog label{font-weight:600}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2c190a;color:#f6e6c2;border:1px solid var(--oro);padding:10px 18px;border-radius:4px;max-width:calc(100% - 32px);width:max-content;z-index:9;display:flex;gap:14px;align-items:center}
 @media(max-width:600px){#cal{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}.g{gap:2px}.g button{height:30px}.book{width:92px}.sheet{background-size:52px,52px,52px,52px,auto,auto,auto,auto}}
+/* Grateful Jar */
+.jar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,5vw,72px);align-items:center}
+.glass{position:relative;width:100%;max-width:370px;aspect-ratio:39/48;margin:auto}.glass svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#slips{position:absolute;left:11%;right:11%;bottom:5%;height:72%}
+#slips button{position:absolute;width:19%;aspect-ratio:3/2;min-height:0;padding:0;border:0;border-radius:1px;transform:rotate(var(--r));background:linear-gradient(100deg,#0000 49%,#2c190a40 50%,#2c190a14 56%),var(--p);box-shadow:0 2px 3px #2c190a66}
+#slips .c0{--p:#fbf0d3}#slips .c1{--p:#e6c56f}#slips .c2{--p:#dc9583}#slips .c3{--p:#c3cdb9}#slips .c4{--p:#e2ad70}
+#slips .cur{outline:3px solid var(--ribbon);outline-offset:1px;z-index:1}
+#slips .drop{animation:drop .9s cubic-bezier(.4,0,.6,1)}@keyframes drop{from{transform:translateY(-400px) rotate(160deg)}80%{transform:translateY(0) rotate(var(--r))}90%{transform:translateY(-8px) rotate(var(--r))}}
+@media(prefers-reduced-motion:reduce){#slips .drop{animation:none}}
+.jside{display:flex;flex-direction:column;gap:14px}.slip{background:var(--paper);border:1px solid var(--filo);padding:18px 22px;box-shadow:0 5px 14px #2c190a40}
+.slip label{font-weight:600}#slip{display:block;width:100%;min-height:144px;margin-top:4px;resize:vertical;border:0;border-radius:0;padding:0;font-size:20px;line-height:36px;background:repeating-linear-gradient(#0000 0 35px,var(--line) 35px 36px) local}
+#slip:focus-visible{outline:0;box-shadow:0 2px 0 var(--focus)}#jtext{font-size:22px;line-height:1.45;font-style:italic;min-height:148px;white-space:pre-line;overflow-wrap:anywhere}#jstat{min-height:27px}
+#nudge{margin-top:12px;border-color:var(--ribbon);color:var(--ribbon)}
+@media(max-width:680px){.jar{grid-template-columns:minmax(0,1fr)}.glass{max-width:280px}}
 </style></head><body>
 <div id="note" role="status" hidden><span id="ntext"></span><button id="move" hidden>Pasarlas a mi cuenta</button></div>
 <header class="cloth"><div class="top"><div class="in">
@@ -80,6 +94,18 @@ dialog form{display:grid;gap:14px}dialog .field{width:100%}dialog label{font-wei
  <textarea id="text" maxlength="60000" aria-label="Texto del día"></textarea>
  <fieldset><legend>¿Cómo ha ido el día?</legend><div id="moods"></div></fieldset>
  <div class="row sp foot"><span class="soft" id="status" role="status"></span><span class="row"><button class="link" id="ask">Otra pregunta</button><button class="link" id="wipe">Borrar página</button></span></div>
+ <button id="nudge" hidden>Falta tu papelito de gratitud de esta semana</button>
+</div></section>
+<section class="band memo" id="jar"><div class="in jar">
+ <div class="glass"><svg viewBox="0 0 390 480" aria-hidden="true"><path d="M70 74h250c0 26 44 36 44 84v262c0 30-20 48-48 48H74c-28 0-48-18-48-48V158c0-48 44-58 44-84z" fill="#fff" fill-opacity=".22"/></svg>
+ <div id="slips"></div>
+ <svg viewBox="0 0 390 480" aria-hidden="true"><path d="M70 74h250c0 26 44 36 44 84v262c0 30-20 48-48 48H74c-28 0-48-18-48-48V158c0-48 44-58 44-84z" fill="none" stroke="var(--soft)" stroke-width="6"/><path d="M50 176c0-26 14-34 26-46M50 204v146" fill="none" stroke="#fff8e2" stroke-width="8" stroke-linecap="round" opacity=".7"/><path d="M78 8h234l12 66H66z" fill="#b98550"/><path d="M69 58h252l3 16H66z" fill="#8f6034"/><path d="M104 28h26M168 42h18M226 24h30M274 44h20M128 50h12" stroke="#7a4f28" stroke-width="5" stroke-linecap="round"/><path d="M62 80h266" stroke="var(--ribbon)" stroke-width="9" stroke-linecap="round"/></svg></div>
+ <div class="jside"><h2>Grateful Jar</h2><p>Cada semana, un papelito con algo por lo que estás agradecida.</p><p id="jcount" style="font-weight:600"></p>
+ <div class="row"><button id="jprev">Semana anterior</button><button id="jnext">Semana siguiente</button><button id="jrand">Sacar uno al azar</button></div>
+ <h3 id="jweek"></h3>
+ <div class="jside" id="jwrite"><div class="slip"><label for="slip">¿Qué agradeces esta semana?</label><textarea id="slip" maxlength="1000" placeholder="Esta semana agradezco…" readonly></textarea></div><div class="row"><button class="main" id="jput">Meter en el tarro</button><button id="jcancel">Cancelar</button></div></div>
+ <div class="jside" id="jread" hidden><div class="slip"><p id="jtext"></p></div><div class="row"><button id="jedit">Editar</button><button id="jout">Sacar del tarro</button></div></div>
+ <p class="soft" id="jstat" role="status"></p></div>
 </div></section>
 <section class="band"><div class="in"><div class="row sp"><div><h2 id="yname"></h2><p class="soft" id="ystat" style="margin-top:6px"></p></div><button id="rmyear" hidden>Quitar este año</button></div><div id="cal"></div></div></section>
 <section class="band memo" id="memo" hidden><div class="in"><h2 id="mname"></h2><div class="cards" id="mem"></div></div></section>
@@ -151,28 +177,84 @@ function settle(extra={}){const pre=`diario.draft.${owner}.`;
   if(e&&e.at===p.at){delete P[id];LS.del(dk(id));continue}
   if(e&&e.at!==p.base){P[id]={...join(e,p),base:e.at};LS.try(dk(id),P[id])}
   flush(id)}}
-function open(o,st){if(owner!==o){P={};E={};Y={};for(const k in timers)clearTimeout(timers[k])}owner=o;store=st;failed=false}
+function open(o,st){if(owner!==o){P={};E={};Y={};for(const k in timers)clearTimeout(timers[k])}owner=o;store=st;failed=false;jopen(o==='local'?localJar:null)}
+
+/* ---------- Grateful Jar ----------
+   Un papelito por semana, de lunes a domingo, guardado con la fecha del lunes. La semana es del año de su domingo.
+   JE: papelitos guardados. JP: cambios sin confirmar (del = sacado del tarro). borr: textos aún sin meter. */
+let JE={},JP={},borr={},jstore=null,jsure=false,jgot=false,jfail=false,jbad=false,jtimer=0,jediting=false,jmsg='',fresh='';
+const jbusy={},plus=(k,n)=>{const d=day(k);return key(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))},monday=k=>plus(k,-((day(k).getDay()+6)%7)),wyear=w=>yr(plus(w,6)),firstW=y=>monday(mk(y,1,1));
+const weeksIn=y=>Math.round((day(firstW(y+1))-day(firstW(y)))/6048e5),wnum=w=>Math.round((day(w)-day(firstW(wyear(w))))/6048e5)+1,okW=k=>okId(k)&&monday(k)===k;
+let week=monday(today);
+const jclean=e=>({text:String(e?.text??'').slice(0,4000),at:+e?.at||0}),slipAt=w=>{const e=JP[w]||JE[w];return e&&!e.del&&e.text.trim()?e:null};
+const allSlips=()=>[...new Set([...Object.keys(JE),...Object.keys(JP)])].filter(w=>okW(w)&&slipAt(w)).sort();
+const jk=()=>'diario.tarro.'+owner,jkeep=()=>LS.try(jk(),{pend:JP,borr}),jtake=m=>Object.fromEntries(Object.entries(m||{}).filter(([k])=>okW(k)).map(([k,v])=>[k,jclean(v)]));
+const span=w=>`${fmt(day(w),{day:'numeric',month:'long'})} – ${fmt(day(plus(w,6)),{day:'numeric',month:'long'})}`;
+const LJ=()=>jtake(LS.get('diario.tarro')),localJar={async put(w,x){const d=LJ();d[w]=x;LS.set('diario.tarro',d)},async del(w){const d=LJ();delete d[w];LS.set('diario.tarro',d)}};
+function jopen(st){JE={};JP={};borr={};clearTimeout(jtimer);jstore=st;jsure=jgot=jfail=jbad=jediting=false;jmsg='';
+ const d=LS.get(jk());for(const w in d?.pend||{})if(okW(w)){const p=d.pend[w];JP[w]={...jclean(p),base:+p.base||0,...(p.del?{del:1}:{})}}
+ for(const w in d?.borr||{})if(okW(w))borr[w]=String(d.borr[w])}
+// Al abrir: si otro dispositivo cambió el mismo papelito, se conservan los dos textos
+function jsettle(){for(const w in JP){const e=JE[w],p=JP[w];if(e&&e.at===p.at||p.del&&(!e||e.at!==p.base)){delete JP[w];continue}
+  if(e&&!p.del&&e.at!==p.base&&!p.text.includes(e.text.trim()))JP[w]={text:e.text.includes(p.text.trim())?e.text:e.text.trimEnd()+'\n\n'+p.text,at:Date.now(),base:e.at}}
+ jkeep();jflush()}
+async function jsend(w){if(jbusy[w])return jbusy[w];const st=jstore,own=owner,p=JP[w];
+ const run=(async()=>{try{await(p.del?st.del(w):st.put(w,{text:p.text,at:p.at}))}catch{if(own===owner){jfail=true;clearTimeout(jtimer);jtimer=setTimeout(jflush,10000);jarDraw()}return false}
+  if(own!==owner)return true;jfail=false;if(p.del)delete JE[w];else JE[w]={text:p.text,at:p.at};if(JP[w]===p)delete JP[w];else if(JP[w])JP[w].base=p.at;jkeep();return true})();
+ jbusy[w]=run;const r=await run;delete jbusy[w];if(own===owner){jarDraw();if(r&&JP[w])jsend(w)}return r}
+async function jflush(){if(!jsure||!jstore)return false;return(await Promise.all(Object.keys(JP).map(jsend))).every(Boolean)}
+function jset(w,ch){JP[w]={...ch,at:Date.now(),base:JP[w]?.base??JE[w]?.at??0};jkeep();jarDraw();return jflush()}
+function jarFrom(s){JE=jtake(Object.fromEntries(s.docs.map(d=>[d.id,d.data()])));jgot=true;if(!s.metadata.fromCache&&!jsure){jsure=true;jsettle()}jarDraw()}
+async function jbring(m){const todo=[];for(const w in m){const n=jclean(m[w]),o=slipAt(w);if(!okW(w)||!n.text.trim()||o&&o.text.includes(n.text.trim()))continue;
+  JP[w]={text:o?(n.text.includes(o.text.trim())?n.text:o.text.trimEnd()+'\n\n'+n.text):n.text,at:Date.now(),base:JP[w]?.base??JE[w]?.at??0};todo.push(w)}
+ jkeep();jarDraw();return{n:todo.length,good:!todo.length||await jflush()}}
+function jarDraw(){
+ const now=monday(today),y=wyear(week),e=slipAt(week),lock=jbad||!(jsure||jgot&&ready),write=!e||jediting,all=allSlips(),mine=all.filter(w=>wyear(w)===y),tot=weeksIn(y);
+ $('jweek').textContent=`Semana ${wnum(week)} de ${y}: ${span(week)}`;$('jcount').textContent=mine.length?`${pl(mine.length,'papelito','papelitos')} de ${tot} en el tarro de ${y}`:`El tarro de ${y} espera su primer papelito`;
+ $('jnext').disabled=week>=now;$('jprev').disabled=yr(week)<=1000;$('jrand').disabled=!mine.length;$('jwrite').hidden=!write;$('jread').hidden=write;
+ const v=borr[week]??(jediting&&e?e.text:'');if($('slip').value!==v)$('slip').value=v;$('slip').readOnly=lock;$('jput').disabled=lock||!v.trim();$('jcancel').hidden=!jediting;
+ $('jtext').textContent=e?.text||'';$('jedit').disabled=$('jout').disabled=lock;
+ let miss=0;if(week===now)for(let w=firstW(y);w<now;w=plus(w,7))if(!slipAt(w))miss++;
+ $('jstat').textContent=jbad?'No se puede abrir el tarro ahora mismo. Vuelve a cargar la página.':lock?'Abriendo el tarro…':jfail?'No se ha podido guardar. Volveremos a intentarlo.':JP[week]&&!JP[week].del?(jsure&&navigator.onLine?'Guardando…':'Guardado aquí. Se subirá cuando haya conexión.'):e&&!jediting?'Guardado':jmsg||(miss?`${miss===1?'Falta 1 semana':`Faltan ${miss} semanas`} de este año. Puedes completarlas con «Semana anterior».`:'');
+ $('nudge').hidden=lock||!!slipAt(now);
+ const box=$('slips');while(box.children.length>mine.length)box.lastChild.remove();
+ mine.forEach((w,k)=>{let b=box.children[k];if(!b){b=document.createElement('button');b.type='button';box.append(b)}
+  const i=wnum(w),r=Math.floor(k/6);b.dataset.w=w;b.className=`c${i%5}${w===week?' cur':''}${w===fresh?' drop':''}`;
+  b.style.cssText=`left:${2+(k%6)*16+(r%2?1.5:0)}%;bottom:${1+r*10.6+(i*7%5)*.5}%;--r:${(i*47%50)-25}deg`;b.setAttribute('aria-label',`Papelito de la semana ${i}: ${span(w)}`)})}
+function jpick(w){const now=monday(today);week=w>now?now:w;jediting=false;jmsg='';fresh='';jarDraw()}
+// El tarro acompaña al año elegido en la estantería
+function jyear(y){const n=monday(today);if(wyear(week)===y||y>wyear(n))return;jpick(y===wyear(n)?n:plus(firstW(y+1),-7))}
+$('slip').oninput=()=>{borr[week]=$('slip').value;jkeep();$('jput').disabled=!$('slip').value.trim()};
+$('jput').onclick=()=>{const w=week,text=$('slip').value.trim();if(!text)return;fresh=slipAt(w)?'':w;jediting=false;jmsg='';delete borr[w];jset(w,{text});$('jedit').focus({preventScroll:true})};
+$('jedit').onclick=()=>{jediting=true;jarDraw();$('slip').focus()};
+$('jcancel').onclick=()=>{delete borr[week];jkeep();jediting=false;jarDraw()};
+$('jout').onclick=()=>{borr[week]=slipAt(week).text;jmsg='Lo has sacado del tarro. Puedes cambiarlo y volver a meterlo.';jset(week,{text:'',del:1});$('slip').focus()};
+$('jprev').onclick=()=>jpick(plus(week,-7));$('jnext').onclick=()=>jpick(plus(week,7));
+$('jrand').onclick=()=>{const m=allSlips().filter(w=>wyear(w)===wyear(week)),o=m.length>1?m.filter(w=>w!==week):m;if(o.length)jpick(o[Math.floor(Math.random()*o.length)])};
+$('slips').onclick=e=>{const b=e.target.closest('button');if(b)jpick(b.dataset.w)};
+$('nudge').onclick=()=>{jpick(monday(today));$('jar').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('slip').focus({preventScroll:true})};
 
 /* En este navegador */
 const LD=()=>{const d=LS.get('diario.data')||{};return{entries:d.entries||{},years:d.years||{}}};
 const localStore={async put(id,x){const d=LD();d.entries[id]=x;LS.set('diario.data',d)},async del(id){const d=LD();delete d.entries[id];LS.set('diario.data',d)},async years(v){const d=LD();d.years=v;LS.set('diario.data',d)}};
 const take=m=>Object.fromEntries(Object.entries(m).filter(([k])=>okId(k)).map(([k,v])=>[k,clean(v)]));
-function local(msg){if(owner!=='local'||!ready){open('local',localStore);const d=LD();E=take(d.entries);Y=d.years;ready=sure=true;settle(boot.P);boot.P={}}
+function local(msg){if(owner!=='local'||!ready){open('local',localStore);const d=LD();E=take(d.entries);Y=d.years;ready=sure=true;settle(boot.P);boot.P={};JE=LJ();jsure=true;jsettle()}
  $('who').textContent='Tu diario se guarda solo en este navegador. Descarga una copia de vez en cuando'+(window.claude?.use?'.':', o entra con Google para tenerlo en todos tus dispositivos.');note(msg||'');render();see()}
-addEventListener('storage',e=>{if(owner==='local'&&e.key==='diario.data'){const d=LD();E=take(d.entries);Y=d.years;render()}});
+addEventListener('storage',e=>{if(owner==='local'&&e.key==='diario.tarro'){JE=LJ();jarDraw()}if(owner==='local'&&e.key==='diario.data'){const d=LD();E=take(d.entries);Y=d.years;render()}});
 
 /* En una cuenta: cols.entries y cols.settings tienen la misma forma en Firebase y en Claude */
 let slow,stops=[];
 function attach(o,cols){
  stops.forEach(f=>f());stops=[];ready=sure=false;const got={};
- open(o,{put:(id,x)=>cols.entries.doc(id).set(x),del:id=>cols.entries.doc(id).delete(),years:v=>cols.settings.set({years:v})});render();
+ open(o,{put:(id,x)=>cols.entries.doc(id).set(x),del:id=>cols.entries.doc(id).delete(),years:v=>cols.settings.set({years:v})});jstore={put:(w,x)=>cols.jar.doc(w).set(x),del:w=>cols.jar.doc(w).delete()};render();
  clearTimeout(slow);slow=setTimeout(()=>{if(sure||owner!==o)return;if(got.e){ready=true;settle(boot.P);boot.P={};note('Sin conexión con tu cuenta. Puedes escribir: se guarda aquí y se subirá después.');render()}else note('Tu diario está tardando en abrirse. Seguimos intentándolo.')},8000);
  const bad=()=>{if(owner!==o)return;clearTimeout(slow);ready=sure=false;note('No se puede abrir tu diario ahora mismo. Vuelve a cargar la página.');render()};
  const step=(k,s)=>{got[k]=1;if(!s.metadata.fromCache)got[k+'!']=1;
   if(!sure&&got['e!']&&got['s!']){ready=sure=true;clearTimeout(slow);note('');settle(boot.P);boot.P={};pending();render();see()}else render()};
  stops=[cols.entries.onSnapshot(s=>{if(owner!==o)return;E=take(Object.fromEntries(s.docs.map(d=>[d.id,d.data()])));step('e',s)},bad),
-  cols.settings.onSnapshot(s=>{if(owner!==o)return;Y={...(s.data()?.years||{})};step('s',s)},bad)]}
-function pending(){if(window.claude?.use)return;const n=Object.keys(LD().entries).length;note(n?`En este navegador hay ${pl(n,'página','páginas')} fuera de tu cuenta.`:'',n)}
+  cols.settings.onSnapshot(s=>{if(owner!==o)return;Y={...(s.data()?.years||{})};step('s',s)},bad),
+  cols.jar.onSnapshot(s=>{if(owner===o)jarFrom(s)},()=>{if(owner===o){jbad=true;jarDraw()}})]}
+function pending(){if(window.claude?.use)return;const n=Object.keys(LD().entries).length,j=Object.keys(LJ()).length;note(n||j?`En este navegador hay ${[n&&pl(n,'página','páginas'),j&&pl(j,'papelito','papelitos')].filter(Boolean).join(' y ')} fuera de tu cuenta.`:'',n||j)}
 
 // Configuración pública del Firebase propio del diario; las reglas de firestore.rules protegen los datos de cada persona
 const FB={apiKey:'AIzaSyCqULH2MxFwMXLwpXHgNvmE5a8NltM7pfo',authDomain:'diary-b1602.firebaseapp.com',projectId:'diary-b1602',storageBucket:'diary-b1602.firebasestorage.app',messagingSenderId:'527209176294',appId:'1:527209176294:web:622a765c034c2ff3c4ef27'},FBV='https://www.gstatic.com/firebasejs/13.5.1/firebase-';
@@ -188,8 +270,8 @@ async function firebase(){
   who=u?.uid||null;LS.try('diario.sesion',!!u);$('logout').hidden=!u;$('login').hidden=!!u;
   if(!u)return local();
   $('who').textContent=`Tu diario se guarda en la cuenta ${u.email||'de Google'} y se sincroniza entre tus dispositivos.`;
-  const s=D.doc(db,'users',u.uid,'ajustes','diario'),q=D.collection(db,'users',u.uid,'diario');
-  attach(u.uid,{entries:{doc:id=>wrap(D.doc(q,id)),onSnapshot:listen(q)},settings:{...wrap(s,{merge:true}),onSnapshot:listen(s)}})});
+  const s=D.doc(db,'users',u.uid,'ajustes','diario'),q=D.collection(db,'users',u.uid,'diario'),j=D.collection(db,'users',u.uid,'tarro');
+  attach(u.uid,{entries:{doc:id=>wrap(D.doc(q,id)),onSnapshot:listen(q)},settings:{...wrap(s,{merge:true}),onSnapshot:listen(s)},jar:{doc:w=>wrap(D.doc(j,w)),onSnapshot:listen(j)}})});
  // La ventana se abre en el mismo toque y luego se lleva a Google: si Firebase tarda en cargar, el navegador la bloquearía
  $('login').onclick=async()=>{const abrir=window.open,w=abrir.call(window,'','_blank','width=500,height=640');
   if(!w)return toast('El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para esta página y vuelve a probar.');
@@ -198,21 +280,21 @@ async function firebase(){
   try{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});await U.signInWithPopup(auth,g)}catch(e){
   if(!/popup-closed|cancelled-popup/.test(e?.code))toast({'auth/popup-blocked':'El navegador ha bloqueado la ventana de Google. Permítela y vuelve a probar.','auth/unauthorized-domain':'Falta autorizar esta dirección en Firebase: Authentication, Configuración, Dominios autorizados.'}[e?.code]||'No se pudo entrar. Vuelve a intentarlo.')}
   finally{window.open=abrir;$('login').disabled=false;if(!usada)w.close()}};
- $('logout').onclick=()=>{if(Object.keys(P).length)return toast('Quedan cambios sin subir. Espera a que se guarden para cerrar sesión.');U.signOut(auth).catch(()=>toast('No se pudo cerrar la sesión.'))}}
+ $('logout').onclick=()=>{if(Object.keys(P).length||Object.keys(JP).length)return toast('Quedan cambios sin subir. Espera a que se guarden para cerrar sesión.');U.signOut(auth).catch(()=>toast('No se pudo cerrar la sesión.'))}}
 async function connect(){
  if(!window.claude?.use)return firebase();
  slow=setTimeout(()=>note('Tu diario está tardando en abrirse. Seguimos intentándolo.'),10000);
  let db,id;try{[db,id]=await Promise.all([claude.use('db'),claude.use('user').then(u=>u?.id())])}catch{}
  clearTimeout(slow);if(!db||!id)return local('No hay acceso a tu cuenta: lo que escribas se guarda solo en este navegador.');
  $('who').textContent='Tu diario se guarda en tu cuenta de Claude, en un espacio que solo puedes leer tú.';
- const b='data/users/'+id;attach('claude-'+id,{entries:db.collection(b+'/lists/entries'),settings:db.doc(b+'/settings')})}
+ const b='data/users/'+id;attach('claude-'+id,{entries:db.collection(b+'/lists/entries'),settings:db.doc(b+'/settings'),jar:db.collection(b+'/lists/jar')})}
 
 /* ---------- Pantalla ---------- */
 const patch=(el,h)=>{if(el._h===h)return;const a=el.contains(document.activeElement)&&document.activeElement.dataset.k;el.innerHTML=el._h=h;if(a)el.querySelector(`[data-k="${a}"]`)?.focus({preventScroll:true})};
 const face=i=>`<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="${MOOD[i][1]}"/><g fill="none" stroke="#2c190a" stroke-width="2.2" stroke-linecap="round"><path d="M11 12v1M21 12v1M10 ${20-MOOD[i][2]/3}Q16 ${20+MOOD[i][2]} 22 ${20-MOOD[i][2]/3}"/></g></svg>`;
 $('moods').innerHTML=MOOD.map((m,i)=>`<button type="button" data-m="${i+1}" aria-pressed="false">${face(i)}${m[0]}</button>`).join('');
 $('fm').innerHTML='<option value="0">Cualquier ánimo</option>'+MOOD.map((m,i)=>`<option value="${i+1}">${m[0]}</option>`).join('');
-function render(){page();side()}
+function render(){page();side();jarDraw()}
 function page(){
  const d=day(sel),e=at(sel);
  $('num').textContent=d.getDate();$('when').textContent=cap(fmt(d,{weekday:'long'}))+', '+fmt(d,{month:'long',year:'numeric'});
@@ -251,7 +333,7 @@ function list(all=ids()){
  const l=all.filter(k=>{const e=at(k);return(!fy||k.startsWith(fy))&&(!fm||e.mood===fm)&&(!ff||e.fav)&&(!q||norm(e.title+'\n'+e.text+(e.p&&tema(k)?'\n'+tema(k)[0]:'')).includes(q))}).reverse();
  $('found').textContent=!ready?'':!all.length?'Aquí aparecerá todo lo que escribas, de cualquier año.':!l.length?'Ninguna página coincide. Prueba con otra palabra o quita algún filtro.':pl(l.length,'página','páginas');
  patch($('list'),l.slice(0,shown).map(k=>item(k,cap(fmt(day(k),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),q)).join(''));$('more').hidden=l.length<=shown}
-function go(k,scroll){if(!okId(k))return;if(P[sel]){clearTimeout(timers[sel]);flush(sel)}const y=yr(sel);sel=k;askN=0;if(!$('qt').value)$('mt').value=+k.slice(5,7);render();if(y!==yr(k))see();if(scroll)$('sheet').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function go(k,scroll){if(!okId(k))return;if(P[sel]){clearTimeout(timers[sel]);flush(sel)}const y=yr(sel);sel=k;askN=0;if(!$('qt').value)$('mt').value=+k.slice(5,7);render();if(y!==yr(k)){see();jyear(yr(k))}if(scroll)$('sheet').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function see(){const b=$('shelf').querySelector('[aria-pressed=true]');if(b)$('shelf').scrollLeft=b.offsetLeft-$('shelf').offsetLeft-$('shelf').clientWidth/2+50}
 const step=n=>{const d=day(sel);go(key(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)))};
 // Al cambiar de año se mantiene el mismo día; el 29 de febrero pasa al 28 si no existe
@@ -277,12 +359,12 @@ for(const i of['cal','mem','list','temas'])$(i).onclick=e=>{const b=e.target.clo
 for(const i of['q','fy','fm','ff'])$(i).oninput=()=>{shown=20;list()};$('more').onclick=()=>{shown+=40;list()};
 
 /* ---------- Copias ---------- */
-const dump=()=>JSON.stringify({app:'mi-diario',years:Object.keys(Y).filter(y=>Y[y]).map(Number),entries:Object.fromEntries(ids().map(k=>{const{base,...x}=at(k);return[k,x]}))},null,1);
+const dump=()=>JSON.stringify({app:'mi-diario',years:Object.keys(Y).filter(y=>Y[y]).map(Number),entries:Object.fromEntries(ids().map(k=>{const{base,...x}=at(k);return[k,x]})),tarro:Object.fromEntries(allSlips().map(w=>[w,jclean(slipAt(w))]))},null,1);
 const clip=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch{toast('No se pudo copiar')}};
 if(window.claude?.use)$('save').textContent='Copiar copia de seguridad';
 $('save').onclick=()=>{if(!ready)return;if(window.claude?.use)return clip(dump(),'Copiada. Pégala en un archivo y guárdalo.');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([dump()],{type:'application/json'}));a.download=`mi-diario-${today}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-$('copy').onclick=()=>ready&&clip(ids().map(k=>{const e=at(k);return[cap(fmt(day(k),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),e.title||(e.p&&tema(k)?tema(k).join('\n'):''),e.mood?'Ánimo: '+MOOD[e.mood-1][0]:'',e.text.trim()].filter(Boolean).join('\n')}).join('\n\n----------\n\n'),'Diario copiado como texto');
+$('copy').onclick=()=>ready&&clip(ids().map(k=>{const e=at(k);return[cap(fmt(day(k),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),e.title||(e.p&&tema(k)?tema(k).join('\n'):''),e.mood?'Ánimo: '+MOOD[e.mood-1][0]:'',e.text.trim()].filter(Boolean).join('\n')}).concat(allSlips().length?['Grateful Jar\n\n'+allSlips().map(w=>`Semana ${wnum(w)} de ${wyear(w)} (${span(w)})\n${slipAt(w).text.trim()}`).join('\n\n')]:[]).join('\n\n----------\n\n'),'Diario copiado como texto');
 $('load').onclick=()=>{if(sure)$('di').showModal();else toast('Tu diario aún se está abriendo. Prueba en unos segundos.')};
 async function bring(m,ys){
  const todo=[];for(const id in m){if(!okId(id))continue;const n=clean(m[id]),o=at(id);if(!full(n))continue;
@@ -292,15 +374,15 @@ async function bring(m,ys){
 $('iform').onsubmit=async e=>{e.preventDefault();let d;try{d=JSON.parse($('ifile').files[0]?await $('ifile').files[0].text():$('itext').value)}catch{}
  if(!d?.entries||typeof d.entries!=='object')return toast('Eso no parece una copia del diario. Elige el archivo .json completo.');
  if(d.app==='my-2027')for(const k in d.entries)if(d.entries[k])d.entries[k].p=1;
- $('di').close();e.target.reset();try{const r=await bring(d.entries,Array.isArray(d.years)?d.years:[]);toast(r.n?pl(r.n,'página recuperada','páginas recuperadas'):'Ya tenías todo lo que hay en esa copia')}catch{toast('No se pudo recuperar todo. Vuelve a intentarlo.')}};
-$('move').onclick=async e=>{e.target.disabled=true;try{const d=LD(),r=await bring(d.entries,Object.keys(d.years).filter(y=>d.years[y]));if(!r.good)throw 0;LS.del('diario.data');note('');toast('Tus páginas ya están en tu cuenta')}catch{toast('No se pudieron pasar todas. Siguen en este navegador; vuelve a intentarlo.')}e.target.disabled=false};
+ $('di').close();e.target.reset();try{const r=await bring(d.entries,Array.isArray(d.years)?d.years:[]);const j=await jbring(d.tarro||d.jar||{});toast(r.n||j.n?[r.n&&pl(r.n,'página recuperada','páginas recuperadas'),j.n&&pl(j.n,'papelito recuperado','papelitos recuperados')].filter(Boolean).join(' y '):'Ya tenías todo lo que hay en esa copia')}catch{toast('No se pudo recuperar todo. Vuelve a intentarlo.')}};
+$('move').onclick=async e=>{e.target.disabled=true;try{const d=LD(),r=await bring(d.entries,Object.keys(d.years).filter(y=>d.years[y]));const j=await jbring(LJ());if(!r.good||!j.good)throw 0;LS.del('diario.data');LS.del('diario.tarro');note('');toast('Todo está ya en tu cuenta')}catch{toast('No se pudieron pasar todas. Siguen en este navegador; vuelve a intentarlo.')}e.target.disabled=false};
 
 /* ---------- Arranque ---------- */
 const boot={P:{}};
-setInterval(()=>{const k=key(new Date());if(k!==today){if(sel===today&&!full(at(sel)))sel=k;today=k;render()}},20000);
-addEventListener('online',status);addEventListener('offline',status);
-const hot=window.claude?.hot;hot?.snapshot(()=>({sel,P,q:$('q').value}));
-const start=d=>{if(okId(d?.sel||''))sel=d.sel;$('q').value=d?.q||'';if(d?.P)boot.P=d.P;render();see();connect()};
+setInterval(()=>{const k=key(new Date());if(k!==today){const w=monday(today);if(sel===today&&!full(at(sel)))sel=k;today=k;if(week===w&&!jediting&&w!==monday(k))week=monday(k);render()}},20000);
+for(const n of['online','offline'])addEventListener(n,()=>{status();jarDraw()});
+const hot=window.claude?.hot;hot?.snapshot(()=>({sel,P,q:$('q').value,week,jediting}));
+const start=d=>{if(okId(d?.sel||''))sel=d.sel;$('q').value=d?.q||'';if(d?.P)boot.P=d.P;if(okW(d?.week||'')&&d.week<=monday(today))week=d.week;render();see();connect();if(d?.jediting){jediting=true;jarDraw()}};
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script></body></html>
