@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Mi diario</title>
-<meta name="claude:search" content="Diario personal en español, sin límite de años: cada año es un cuaderno en una estantería y se pueden añadir años pasados o futuros. Una página por día, con uno de los 365 temas para escribir (en español o inglés) o en escritura libre, con título, texto, estado de ánimo y marcapáginas, calendario anual, recuerdos del mismo día en otros años, buscador, copia de seguridad y un Grateful Jar con un papelito de gratitud por semana. Aspecto de diario antiguo en azules y violetas: cubierta índigo, papel lavanda y filos plateados. Journal, daily diary, mood tracker.">
+<meta name="claude:search" content="Diario personal en español, sin límite de años: cada año es un cuaderno en una estantería y se pueden añadir años pasados o futuros. Dos páginas por día, una con uno de los 365 temas (en español o inglés) y otra de escritura libre, con título, texto, estado de ánimo y marcapáginas, calendario anual, recuerdos del mismo día en otros años, buscador, copia de seguridad y un Grateful Jar con un papelito de gratitud por semana. Aspecto de diario antiguo en azules y violetas: cubierta índigo, papel lavanda y filos plateados. Journal, daily diary, mood tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icono-512.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Yeseva+One&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@ button:disabled{opacity:.45;cursor:default}
 #fav svg{display:block;width:26px;height:88px;margin:auto;fill:light-dark(#c4c0ec,#3d3876);stroke:var(--filo);stroke-width:1.5}#fav[aria-pressed=true] svg{fill:var(--ribbon);stroke:var(--ribbon)}
 .date{display:flex;gap:18px;align-items:center;padding-right:64px}.num{flex:none;font-size:clamp(66px,11vw,104px);color:var(--ribbon)}.date h2{font-size:clamp(21px,3.4vw,30px)}
 .sheet nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 22px}.sheet nav button{padding:7px 14px}
-.modo{display:flex;border-bottom:1px solid var(--filo);gap:4px}.modo button{border:0;border-bottom:4px solid #0000;padding:8px 12px;color:var(--soft)}.modo [aria-pressed=true]{color:var(--ink);border-color:var(--ribbon)}
+.modo{display:flex;border-bottom:1px solid var(--filo);gap:4px}.modo button{border:0;border-bottom:4px solid #0000;padding:8px 12px;color:var(--soft)}.modo .si::after{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ribbon);margin-left:8px;vertical-align:2px}.modo [aria-pressed=true]{color:var(--ink);border-color:var(--ribbon)}
 #tema{padding:20px 0 14px}#tt{font-size:clamp(25px,4vw,34px)}#tp{font-size:21px;line-height:1.4;font-style:italic;margin-top:8px;max-width:52ch}
 #title{width:100%;border:0;background:none;font:400 26px/1.3 "Yeseva One",Georgia,serif;padding:12px 0 6px;min-height:44px}
 #text{display:block;width:100%;min-height:360px;field-sizing:content;resize:vertical;border:0;border-radius:0;padding:0;font-size:20px;line-height:36px;background:repeating-linear-gradient(#0000 0 35px,var(--line) 35px 36px) local}
@@ -88,7 +88,7 @@ dialog form{display:grid;gap:14px}dialog .field{width:100%}dialog label{font-wei
  <button id="fav" aria-pressed="false" aria-label="Marcar esta página" title="Marcar esta página"><svg viewBox="0 0 30 88"><path d="M1 0h28v86L15 72 1 86z"/></svg></button>
  <div class="date"><div class="num" id="num"></div><h2 id="when"></h2></div>
  <nav aria-label="Cambiar de día"><button id="prev">Anterior</button><button id="today">Hoy</button><button id="next">Siguiente</button><input class="field" id="jump" type="date" min="1000-01-01" max="9999-12-31" aria-label="Ir a una fecha"></nav>
- <div class="modo" role="group" aria-label="Cómo quieres escribir"><button data-p="1">Tema del día</button><button data-p="0">Escritura libre</button></div>
+ <div class="modo" role="group" aria-label="Páginas de este día"><button data-p="1">Tema del día</button><button data-p="0">Escritura libre</button></div>
  <div id="tema"><div id="tt"></div><p id="tp"></p><button class="link" id="lang"></button></div>
  <input id="title" maxlength="200" placeholder="Título (opcional)" aria-label="Título" autocomplete="off">
  <textarea id="text" maxlength="60000" aria-label="Texto del día"></textarea>
@@ -140,11 +140,21 @@ let sel=key(new Date()),today=sel,shown=20,askN=0,failed=false,tt;
 // Temas: los años de referencia se ajustan al de la página; el 29 de febrero no tiene tema
 let modo=LS.get('diario.modo')===0?0:1,idioma=LS.get('diario.idioma')==='en'?'en':'es';
 const tema=(k,l=idioma)=>{const[y,m,d]=k.split('-').map(Number),t=TEMAS[l][m-1][d-1];return t&&t.map(x=>x.replace(/202[678]/g,a=>y+(a-2027)))};
-const conTema=k=>!!tema(k)&&(at(k).text.trim()?!!at(k).p:!!modo);
+// Cada día tiene dos páginas: la del tema (id = fecha, guarda también el ánimo y la marca) y la libre (id = fecha-libre).
+// hoja: la que se ve ahora (1 tema, 0 libre). modo: la última que elegiste.
+let hoja=modo;const FID=k=>k+'-libre',diaDe=id=>id.slice(0,10),esLibre=id=>id.length>10,okE=id=>okId(diaDe(id))&&(!esLibre(id)||id===FID(diaDe(id)));
+const cid=()=>hoja&&tema(sel)?sel:FID(sel),elige=k=>{const a=modo?k:FID(k),b=modo?FID(k):k;return !escrito(a)&&escrito(b)?1-modo:modo};
+// Antes había un solo texto por día. Si era libre (p=0), se lee como página libre; LEG recuerda qué días siguen guardados así
+let LEG=new Set();
+function reparte(m,leg){const o={};for(const[id,v]of Object.entries(m||{}))if(okE(id)){o[id]=clean(v);if(esLibre(id))Object.assign(o[id],{mood:0,fav:false,p:0})}
+ for(const k of Object.keys(o)){const e=o[k],f=FID(k),g=o[f];if(esLibre(k)||e.p||!(e.text.trim()||e.title.trim()))continue;
+  o[f]=g?{...g,title:g.title||e.title,text:g.text.includes(e.text.trim())?g.text:g.text.trimEnd()+'\n\n'+e.text.trimStart()}:{...e,mood:0,fav:false};o[k]={...e,title:'',text:'',p:1};leg?.add(k)}
+ return o}
 const NONE={title:'',text:'',mood:0,fav:false,p:0,at:0},at=id=>P[id]||E[id]||NONE;
 const clean=r=>({title:String(r?.title??'').slice(0,200),text:String(r?.text??''),mood:[1,2,3,4,5].includes(r?.mood)?r.mood:0,fav:!!r?.fav,p:r?.p?1:0,at:+r?.at||0});
 const full=e=>!!(e.text.trim()||e.title.trim()||e.mood||e.fav);
-const ids=()=>[...new Set([...Object.keys(E),...Object.keys(P)])].filter(k=>okId(k)&&full(at(k))).sort();
+const docs=()=>[...new Set([...Object.keys(E),...Object.keys(P)])].filter(k=>okE(k)&&full(at(k))).sort(),ids=()=>[...new Set(docs().map(diaDe))];
+const escrito=id=>!!(at(id).text.trim()||at(id).title.trim()),hojas=k=>{const l=[k,FID(k)].filter(escrito);return l.length?l:[k]},algo=k=>full(at(k))||full(at(FID(k)));
 const years=()=>[...new Set([yr(today),yr(sel),...Object.keys(Y).filter(y=>Y[y]&&/^[1-9]\d{3}$/.test(y)).map(Number),...ids().map(yr)])].sort((a,b)=>a-b);
 const toast=(m,undo)=>{const[t,b]=$('toast').children;t.textContent=m;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo()};$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,undo?9000:4500)};
 const note=(m,mv)=>{$('ntext').textContent=m;$('move').hidden=!mv;$('note').hidden=!m};
@@ -154,30 +164,35 @@ const dk=id=>`diario.draft.${owner}.${id}`,busy={},timers={};
 // Une dos versiones del mismo día sin perder texto
 function join(a,b){const x=a.text.trim(),y=b.text.trim(),n=b.at>=a.at?b:a,o=n===b?a:b;
  return{title:n.title||o.title,text:x.includes(y)?a.text:y.includes(x)?b.text:a.text.trimEnd()+'\n\n'+b.text.trimStart(),mood:n.mood||o.mood,fav:a.fav||b.fav,p:n.p||o.p,at:Date.now()}}
-function edit(ch,id=sel){
- if(!ready)return;const old=at(id);
- P[id]={...old,...ch,at:Date.now(),base:old.base??old.at};LS.try(dk(id),P[id]);
+// Un día guardado a la antigua se pasa a dos páginas al tocarlo: primero se guarda la libre y luego se limpia la del tema
+function pasa(k){if(LEG.has(k))for(const id of[FID(k),k])if(!P[id]){const e=at(id);P[id]={...e,at:Date.now(),base:e.at};LS.try(dk(id),P[id])}}
+function edit(ch,id){
+ if(!ready)return;const k=diaDe(id);if(LEG.has(k)){pasa(k);clearTimeout(timers[k]);timers[k]=setTimeout(()=>flush(k),700)}
+ const old=at(id);P[id]={...old,...ch,p:esLibre(id)?0:1,at:Date.now(),base:old.base??old.at};LS.try(dk(id),P[id]);
  clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),600);status()}
 async function flush(id){
  if(!P[id])return true;if(!sure||!store)return false;if(busy[id])return busy[id];
+ if(LEG.has(id)){if(P[FID(id)]&&!await flush(FID(id)))return false;if(!P[id])return true;if(busy[id])return busy[id]}
  const st=store,own=owner,p=P[id],{base,...x}=p;
  const run=(async()=>{try{await(full(x)?st.put(id,x):st.del(id))}catch{if(own===owner){failed=true;status();clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),10000)}return false}
   if(own!==owner)return true;failed=false;
-  if(full(x))E[id]=x;else delete E[id];
-  if(P[id]===p){delete P[id];LS.del(dk(id))}else{P[id].base=x.at;clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),0)}
+  if(full(x))E[id]=x;else delete E[id];LEG.delete(id);
+  if(P[id]===p){delete P[id];LS.del(dk(id))}else if(P[id]){P[id].base=x.at;clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),0)}
   return true})();
  busy[id]=run;const r=await run;delete busy[id];if(own===owner)render();return r}
-function status(){const n=Object.keys(P).length;$('status').textContent=!ready?'Abriendo tu diario…':failed?'No se ha podido guardar. Volveremos a intentarlo.':n?(sure&&navigator.onLine?'Guardando…':'Guardado aquí. Se subirá cuando haya conexión.'):full(at(sel))?'Guardado':''}
+function status(){const n=Object.keys(P).length;$('status').textContent=!ready?'Abriendo tu diario…':failed?'No se ha podido guardar. Volveremos a intentarlo.':n?(sure&&navigator.onLine?'Guardando…':'Guardado aquí. Se subirá cuando haya conexión.'):full(at(cid()))||full(at(sel))?'Guardado':''}
+function viejo(id,d){const r=reparte({[id]:d});for(const i in r)if(!P[i]){P[i]={...r[i],base:+d.base||0};LS.try(dk(i),P[i])}}
 // Recupera lo que quedó a medias y lo une con lo que haya cambiado mientras tanto
 function settle(extra={}){const pre=`diario.draft.${owner}.`;
- for(const k of LS.keys())if(k.startsWith(pre)){const id=k.slice(pre.length),d=LS.get(k);if(d&&okId(id)&&!P[id])P[id]={...clean(d),base:+d.base||0}}
- for(const id in extra)if(okId(id)&&!P[id])P[id]={...clean(extra[id]),base:+extra[id].base||0};
+ for(const k of LS.keys())if(k.startsWith(pre)){const id=k.slice(pre.length),d=LS.get(k);if(d&&okE(id))viejo(id,d)}
+ for(const id in extra)if(okE(id))viejo(id,extra[id]);
  if(!sure)return;
  for(const id in P){const e=E[id],p=P[id];
   if(e&&e.at===p.at){delete P[id];LS.del(dk(id));continue}
-  if(e&&e.at!==p.base){P[id]={...join(e,p),base:e.at};LS.try(dk(id),P[id])}
-  flush(id)}}
-function open(o,st){if(owner!==o){P={};E={};Y={};for(const k in timers)clearTimeout(timers[k])}owner=o;store=st;failed=false;jopen(o==='local'?localJar:null)}
+  if(e&&e.at!==p.base){P[id]={...join(e,p),base:e.at};LS.try(dk(id),P[id])}}
+ // Se envía cuando ya están todos revisados: guardar un día puede guardar antes su página libre
+ for(const id in P)flush(id)}
+function open(o,st){if(owner!==o){P={};E={};Y={};LEG=new Set();for(const k in timers)clearTimeout(timers[k])}owner=o;store=st;failed=false;jopen(o==='local'?localJar:null)}
 
 /* ---------- Grateful Jar ----------
    Un papelito por semana, de lunes a domingo, guardado con la fecha del lunes. La semana es del año de su domingo.
@@ -237,8 +252,8 @@ $('nudge').onclick=()=>{jpick(monday(today));$('jar').scrollIntoView({behavior:m
 /* En este navegador */
 const LD=()=>{const d=LS.get('diario.data')||{};return{entries:d.entries||{},years:d.years||{}}};
 const localStore={async put(id,x){const d=LD();d.entries[id]=x;LS.set('diario.data',d)},async del(id){const d=LD();delete d.entries[id];LS.set('diario.data',d)},async years(v){const d=LD();d.years=v;LS.set('diario.data',d)}};
-const take=m=>Object.fromEntries(Object.entries(m).filter(([k])=>okId(k)).map(([k,v])=>[k,clean(v)]));
-function local(msg){if(owner!=='local'||!ready){open('local',localStore);const d=LD();E=take(d.entries);Y=d.years;ready=sure=true;settle(boot.P);boot.P={};JE=LJ();jsure=true;jsettle()}
+const take=m=>{LEG=new Set();return reparte(m,LEG)};
+function local(msg){if(owner!=='local'||!ready){open('local',localStore);const d=LD();E=take(d.entries);Y=d.years;ready=sure=true;settle(boot.P);boot.P={};if(!boot.h)hoja=elige(sel);JE=LJ();jsure=true;jsettle()}
  $('who').textContent='Tu diario se guarda solo en este navegador. Descarga una copia de vez en cuando'+(window.claude?.use?'.':', o entra con Google para tenerlo en todos tus dispositivos.');note(msg||'');render();see()}
 addEventListener('storage',e=>{if(owner==='local'&&e.key==='diario.tarro'){JE=LJ();jarDraw()}if(owner==='local'&&e.key==='diario.data'){const d=LD();E=take(d.entries);Y=d.years;render()}});
 
@@ -250,7 +265,7 @@ function attach(o,cols){
  clearTimeout(slow);slow=setTimeout(()=>{if(sure||owner!==o)return;if(got.e){ready=true;settle(boot.P);boot.P={};note('Sin conexión con tu cuenta. Puedes escribir: se guarda aquí y se subirá después.');render()}else note('Tu diario está tardando en abrirse. Seguimos intentándolo.')},8000);
  const bad=()=>{if(owner!==o)return;clearTimeout(slow);ready=sure=false;note('No se puede abrir tu diario ahora mismo. Vuelve a cargar la página.');render()};
  const step=(k,s)=>{got[k]=1;if(!s.metadata.fromCache)got[k+'!']=1;
-  if(!sure&&got['e!']&&got['s!']){ready=sure=true;clearTimeout(slow);note('');settle(boot.P);boot.P={};pending();render();see()}else render()};
+  if(!sure&&got['e!']&&got['s!']){ready=sure=true;clearTimeout(slow);note('');settle(boot.P);boot.P={};if(!boot.h)hoja=elige(sel);pending();render();see()}else render()};
  stops=[cols.entries.onSnapshot(s=>{if(owner!==o)return;E=take(Object.fromEntries(s.docs.map(d=>[d.id,d.data()])));step('e',s)},bad),
   cols.settings.onSnapshot(s=>{if(owner!==o)return;Y={...(s.data()?.years||{})};step('s',s)},bad),
   cols.jar.onSnapshot(s=>{if(owner===o)jarFrom(s)},()=>{if(owner===o){jbad=true;jarDraw()}})]}
@@ -296,79 +311,78 @@ $('moods').innerHTML=MOOD.map((m,i)=>`<button type="button" data-m="${i+1}" aria
 $('fm').innerHTML='<option value="0">Cualquier ánimo</option>'+MOOD.map((m,i)=>`<option value="${i+1}">${m[0]}</option>`).join('');
 function render(){page();side();jarDraw()}
 function page(){
- const d=day(sel),e=at(sel);
+ const d=day(sel),e=at(cid()),D=at(sel);
  $('num').textContent=d.getDate();$('when').textContent=cap(fmt(d,{weekday:'long'}))+', '+fmt(d,{month:'long',year:'numeric'});
  $('jump').value=sel;$('today').disabled=sel===today;$('prev').disabled=sel==='1000-01-01';$('next').disabled=sel==='9999-12-31';
  for(const f of['title','text']){if($(f).value!==e[f])$(f).value=e[f];$(f).readOnly=!ready}
- $('text').placeholder=ready?ASK[(d.getDate()+d.getMonth()*5+askN)%ASK.length]:'';$('ask').hidden=!!e.text;$('wipe').hidden=!full(e);
- $('fav').setAttribute('aria-pressed',e.fav);$('fav').disabled=!ready;
- for(const b of $('moods').children){b.setAttribute('aria-pressed',+b.dataset.m===e.mood);b.disabled=!ready}
- const T=conTema(sel)&&tema(sel);$('tema').hidden=!T;if(T){$('tt').textContent=T[0];$('tp').textContent=T[1];$('tema').lang=idioma;$('lang').textContent=idioma==='es'?'Read it in English':'Leer en español'}
- for(const b of document.querySelectorAll('.modo button')){b.setAttribute('aria-pressed',!!+b.dataset.p===!!T);b.disabled=!!+b.dataset.p&&!tema(sel)}
+ $('text').placeholder=ready?ASK[(d.getDate()+d.getMonth()*5+askN)%ASK.length]:'';$('ask').hidden=!!e.text;$('wipe').hidden=!escrito(cid());
+ $('fav').setAttribute('aria-pressed',D.fav);$('fav').disabled=!ready;
+ for(const b of $('moods').children){b.setAttribute('aria-pressed',+b.dataset.m===D.mood);b.disabled=!ready}
+ const T=!esLibre(cid())&&tema(sel);$('tema').hidden=!T;if(T){$('tt').textContent=T[0];$('tp').textContent=T[1];$('tema').lang=idioma;$('lang').textContent=idioma==='es'?'Read it in English':'Leer en español'}
+ for(const b of document.querySelectorAll('.modo button')){b.setAttribute('aria-pressed',!!+b.dataset.p===!!T);b.disabled=!!+b.dataset.p&&!tema(sel);const w=escrito(+b.dataset.p?sel:FID(sel));b.classList.toggle('si',w);b.title=w?'Escrita':''}
  $('title').hidden=!!T&&!e.title;if(T){$('text').placeholder=ready?'Empieza por donde quieras. Una línea cuenta.':'';$('ask').hidden=true}
  status()}
 const snip=(t,q)=>{t=t.trim();let i=q?norm(t).indexOf(q):-1;if(norm(t).length!==t.length)i=-1;const a=i>90?i-60:0,s=t.slice(a,a+220);const h=i<0?esc(s):esc(t.slice(a,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length,a+220));return(a?'…':'')+h+(a+220<t.length?'…':'')};
-const item=(k,head,q)=>{const e=at(k);return`<button class="item" data-k="${k}"><span class="soft">${e.mood?`<i class="dot" style="background:${MOOD[e.mood-1][1]}"></i>`:''}${head}${e.fav?' · Marcada':''}</span>${e.title?`<strong>${snip(e.title,q)}</strong>`:e.p&&tema(k)?`<strong>${esc(tema(k)[0])}</strong>`:''}<em>${snip(e.text,q)}</em></button>`};
+const item=(id,head,q)=>{const e=at(id),k=diaDe(id),D=at(k);return`<button class="item" data-k="${id}"><span class="soft">${D.mood?`<i class="dot" style="background:${MOOD[D.mood-1][1]}"></i>`:''}${head}${esLibre(id)?' · Escritura libre':''}${D.fav?' · Marcada':''}</span>${e.title?`<strong>${snip(e.title,q)}</strong>`:!esLibre(id)&&escrito(id)&&tema(k)?`<strong>${esc(tema(k)[0])}</strong>`:''}<em>${snip(e.text,q)}</em></button>`};
 function side(){
- const all=ids(),y=yr(sel),ys=years(),n={};for(const k of all)n[yr(k)]=(n[yr(k)]||0)+1;
+ const all=ids(),y=yr(sel),ys=years(),n={};for(const k of all)n[yr(k)]=(n[yr(k)]||0)+hojas(k).length;
  patch($('shelf'),ys.map(v=>`<button class="book" data-k="y${v}" data-y="${v}" aria-pressed="${v===y}" style="--c:${COVER[v%7]}"><b>${v}</b>${n[v]?pl(n[v],'página','páginas'):'En blanco'}</button>`).join('')+'<button class="book add" data-k="add">Añadir año</button>');
- const mine=all.filter(k=>yr(k)===y),words=mine.reduce((a,k)=>a+(at(k).text.match(/\S+/g)||[]).length,0);
+ const mine=all.filter(k=>yr(k)===y).flatMap(hojas),words=mine.reduce((a,k)=>a+(at(k).text.match(/\S+/g)||[]).length,0);
  $('yname').textContent='Tu '+y;$('ystat').textContent=mine.length?`${pl(mine.length,'página escrita','páginas escritas')}, ${pl(words,'palabra','palabras')}${racha()>1?`, ${racha()} días seguidos`:''}`:'Todavía no hay páginas de este año. Elige un día para empezar.';
  $('rmyear').hidden=!(ready&&Y[y]&&!mine.length&&y!==yr(today));
  let h='';for(let m=1;m<=12;m++){const f=new Date(y,m-1,1),off=(f.getDay()+6)%7,len=new Date(y,m,0).getDate();
   h+=`<div class="mo"><h3>${cap(fmt(f,{month:'long'}))}</h3><div class="g">${[...'LMXJVSD'].map(x=>`<span aria-hidden="true">${x}</span>`).join('')}`;
-  for(let d=1;d<=len;d++){const k=mk(y,m,d),e=at(k),w=full(e);h+=`<button data-k="${k}" class="${w?'w':''}${e.mood?' m':''}${e.fav?' f':''}${k===today?' t':''}" style="${d===1?`grid-column:${off+1};`:''}${e.mood?`--c:${MOOD[e.mood-1][1]}`:''}"${k===sel?' aria-current="date"':''} aria-label="${d} de ${fmt(f,{month:'long'})}${w?', escrito':''}${e.mood?', '+MOOD[e.mood-1][0].toLowerCase():''}">${d}</button>`}
+  for(let d=1;d<=len;d++){const k=mk(y,m,d),e=at(k),w=algo(k);h+=`<button data-k="${k}" class="${w?'w':''}${e.mood?' m':''}${e.fav?' f':''}${k===today?' t':''}" style="${d===1?`grid-column:${off+1};`:''}${e.mood?`--c:${MOOD[e.mood-1][1]}`:''}"${k===sel?' aria-current="date"':''} aria-label="${d} de ${fmt(f,{month:'long'})}${w?', escrito':''}${e.mood?', '+MOOD[e.mood-1][0].toLowerCase():''}">${d}</button>`}
   h+='</div></div>'}
  patch($('cal'),h);
  const mem=all.filter(k=>k.slice(5)===sel.slice(5)&&k!==sel).reverse();$('memo').hidden=!mem.length;
- $('mname').textContent=`Otros ${fmt(day(sel),{day:'numeric',month:'long'})}`;patch($('mem'),mem.map(k=>item(k,yr(k))).join(''));
+ $('mname').textContent=`Otros ${fmt(day(sel),{day:'numeric',month:'long'})}`;patch($('mem'),mem.flatMap(hojas).map(k=>item(k,yr(k))).join(''));
  const fy=$('fy').value;patch($('fy'),'<option value="">Todos los años</option>'+[...ys].reverse().map(v=>`<option>${v}</option>`).join(''));$('fy').value=ys.includes(+fy)?fy:'';
  list(all);temas()}
-const escrito=k=>!!(at(k).text.trim()||at(k).title.trim());
-function racha(){let n=0,d=day(today);if(!escrito(today))d.setDate(d.getDate()-1);while(escrito(key(d))){n++;d.setDate(d.getDate()-1)}return n}
+function racha(){let n=0,d=day(today);const hay=k=>escrito(k)||escrito(FID(k));if(!hay(today))d.setDate(d.getDate()-1);while(hay(key(d))){n++;d.setDate(d.getDate()-1)}return n}
 function temas(){const q=norm($('qt').value.trim()),m=+$('mt').value,y=yr(sel),l=[];TEMAS.es.forEach((M,i)=>{if(q||m===i+1)M.forEach((_,j)=>{const k=mk(y,i+1,j+1),t=tema(k);if(!q||norm(TEMAS.es[i][j].join(' ')+' '+TEMAS.en[i][j].join(' ')).includes(q))l.push([k,t])})});
- $('ft').textContent=q?pl(l.length,'tema','temas'):'';patch($('temas'),l.map(([k,t])=>`<button class="item" data-k="${k}" lang="${idioma}"><span class="soft">${fmt(day(k),{day:'numeric',month:'long'})}${at(k).p&&escrito(k)?' · Escrito':''}</span><strong>${esc(t[0])}</strong><em>${esc(t[1])}</em></button>`).join(''))}
+ $('ft').textContent=q?pl(l.length,'tema','temas'):'';patch($('temas'),l.map(([k,t])=>`<button class="item" data-k="${k}" lang="${idioma}"><span class="soft">${fmt(day(k),{day:'numeric',month:'long'})}${escrito(k)?' · Escrito':''}</span><strong>${esc(t[0])}</strong><em>${esc(t[1])}</em></button>`).join(''))}
 function list(all=ids()){
  const q=norm($('q').value.trim()),fy=$('fy').value,fm=+$('fm').value,ff=$('ff').checked;
- const l=all.filter(k=>{const e=at(k);return(!fy||k.startsWith(fy))&&(!fm||e.mood===fm)&&(!ff||e.fav)&&(!q||norm(e.title+'\n'+e.text+(e.p&&tema(k)?'\n'+tema(k)[0]:'')).includes(q))}).reverse();
+ const l=[...all].reverse().flatMap(hojas).filter(id=>{const e=at(id),k=diaDe(id),D=at(k);return(!fy||k.startsWith(fy))&&(!fm||D.mood===fm)&&(!ff||D.fav)&&(!q||norm(e.title+'\n'+e.text+(!esLibre(id)&&escrito(id)&&tema(k)?'\n'+tema(k)[0]:'')).includes(q))});
  $('found').textContent=!ready?'':!all.length?'Aquí aparecerá todo lo que escribas, de cualquier año.':!l.length?'Ninguna página coincide. Prueba con otra palabra o quita algún filtro.':pl(l.length,'página','páginas');
- patch($('list'),l.slice(0,shown).map(k=>item(k,cap(fmt(day(k),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),q)).join(''));$('more').hidden=l.length<=shown}
-function go(k,scroll){if(!okId(k))return;if(P[sel]){clearTimeout(timers[sel]);flush(sel)}const y=yr(sel);sel=k;askN=0;if(!$('qt').value)$('mt').value=+k.slice(5,7);render();if(y!==yr(k)){see();jyear(yr(k))}if(scroll)$('sheet').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+ patch($('list'),l.slice(0,shown).map(k=>item(k,cap(fmt(day(diaDe(k)),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),q)).join(''));$('more').hidden=l.length<=shown}
+function go(k,scroll,p){if(!okId(k))return;for(const i of[sel,FID(sel)])if(P[i]){clearTimeout(timers[i]);flush(i)}const y=yr(sel);sel=k;hoja=p??elige(k);askN=0;if(!$('qt').value)$('mt').value=+k.slice(5,7);render();if(y!==yr(k)){see();jyear(yr(k))}if(scroll)$('sheet').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function see(){const b=$('shelf').querySelector('[aria-pressed=true]');if(b)$('shelf').scrollLeft=b.offsetLeft-$('shelf').offsetLeft-$('shelf').clientWidth/2+50}
 const step=n=>{const d=day(sel);go(key(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)))};
 // Al cambiar de año se mantiene el mismo día; el 29 de febrero pasa al 28 si no existe
 const toYear=y=>{const m=+sel.slice(5,7),d=+sel.slice(8);go(mk(y,m,Math.min(d,new Date(y,m,0).getDate())))};
 
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('today').onclick=()=>go(today);$('jump').onchange=e=>e.target.value&&go(e.target.value);
-for(const f of['title','text'])$(f).oninput=e=>{const p=conTema(sel)?1:0;edit({[f]:e.target.value,p});$('ask').hidden=!!$('text').value;$('wipe').hidden=!full(at(sel))};
-$('moods').onclick=e=>{const b=e.target.closest('[data-m]');if(b){const m=+b.dataset.m;edit({mood:at(sel).mood===m?0:m});render()}};
-$('fav').onclick=()=>{edit({fav:!at(sel).fav});render()};
-for(const b of document.querySelectorAll('.modo button'))b.onclick=()=>{modo=+b.dataset.p;LS.try('diario.modo',modo);if(at(sel).text.trim())edit({p:modo});render()};
+for(const f of['title','text'])$(f).oninput=e=>{const id=cid();edit({[f]:e.target.value},id);$('ask').hidden=!esLibre(id)||!!$('text').value;$('wipe').hidden=!escrito(id);document.querySelector(`.modo [data-p="${esLibre(id)?0:1}"]`).classList.toggle('si',escrito(id))};
+$('moods').onclick=e=>{const b=e.target.closest('[data-m]');if(b){const m=+b.dataset.m;edit({mood:at(sel).mood===m?0:m},sel);render()}};
+$('fav').onclick=()=>{edit({fav:!at(sel).fav},sel);render()};
+for(const b of document.querySelectorAll('.modo button'))b.onclick=()=>{if(P[cid()])flush(cid());hoja=modo=+b.dataset.p;askN=0;LS.try('diario.modo',modo);render()};
 $('lang').onclick=()=>{idioma=idioma==='es'?'en':'es';LS.try('diario.idioma',idioma);render()};
 $('mt').innerHTML=TEMAS.es.map((_,i)=>`<option value="${i+1}">${cap(fmt(new Date(2027,i,1),{month:'long'}))}</option>`).join('');$('mt').value=+sel.slice(5,7);
 $('mt').onchange=()=>{$('qt').value='';temas()};$('qt').oninput=temas;
 $('falta').onclick=()=>{const y=yr(sel),h=y<yr(today)?mk(y,12,31):today;let d=new Date(y,0,1),k=key(d);while(k<=h&&yr(k)===y&&escrito(k)){d.setDate(d.getDate()+1);k=key(d)}if(k<=h&&yr(k)===y)go(k,true);else toast('No hay días pendientes en '+y)};
 $('ask').onclick=()=>{askN++;page();$('text').focus()};
-$('wipe').onclick=()=>{const id=sel,{title,text,mood,fav,p}=at(id);edit({title:'',text:'',mood:0,fav:false,p:0});render();toast('Página borrada',()=>{edit({title,text,mood,fav,p},id);go(id)})};
+$('wipe').onclick=()=>{const id=cid(),{title,text}=at(id);edit({title:'',text:''},id);render();toast('Página borrada',()=>{edit({title,text},id);go(diaDe(id),false,esLibre(id)?0:1)})};
 $('shelf').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.y)return toYear(+b.dataset.y);if(!ready)return;$('ynum').value=Math.min(9999,years().at(-1)+1);$('dy').showModal();$('ynum').select()};
 async function setYear(y,on){const old=Y;Y={...Y,[y]:on};try{if(!sure)throw 0;const w=store.years(Y);render();await w}catch{Y=old;render();toast('No se pudo guardar el año. Comprueba la conexión y vuelve a intentarlo.')}}
 $('yform').onsubmit=e=>{e.preventDefault();const y=+$('ynum').value;$('dy').close();if(!Y[y])setYear(y,true);toYear(y)};
 $('rmyear').onclick=()=>{const y=yr(sel);setYear(y,false);go(today)};
 for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
-for(const i of['cal','mem','list','temas'])$(i).onclick=e=>{const b=e.target.closest('[data-k]');if(b)go(b.dataset.k,true)};
+for(const i of['cal','mem','list','temas'])$(i).onclick=e=>{const b=e.target.closest('[data-k]');if(b){const id=b.dataset.k;go(diaDe(id),true,i==='temas'?1:esLibre(id)?0:i!=='cal'&&escrito(id)?1:undefined)}};
 for(const i of['q','fy','fm','ff'])$(i).oninput=()=>{shown=20;list()};$('more').onclick=()=>{shown+=40;list()};
 
 /* ---------- Copias ---------- */
-const dump=()=>JSON.stringify({app:'mi-diario',years:Object.keys(Y).filter(y=>Y[y]).map(Number),entries:Object.fromEntries(ids().map(k=>{const{base,...x}=at(k);return[k,x]})),tarro:Object.fromEntries(allSlips().map(w=>[w,jclean(slipAt(w))]))},null,1);
+const dump=()=>JSON.stringify({app:'mi-diario',years:Object.keys(Y).filter(y=>Y[y]).map(Number),entries:Object.fromEntries(docs().map(k=>{const{base,...x}=at(k);return[k,x]})),tarro:Object.fromEntries(allSlips().map(w=>[w,jclean(slipAt(w))]))},null,1);
 const clip=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch{toast('No se pudo copiar')}};
 if(window.claude?.use)$('save').textContent='Copiar copia de seguridad';
 $('save').onclick=()=>{if(!ready)return;if(window.claude?.use)return clip(dump(),'Copiada. Pégala en un archivo y guárdalo.');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([dump()],{type:'application/json'}));a.download=`mi-diario-${today}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-$('copy').onclick=()=>ready&&clip(ids().map(k=>{const e=at(k);return[cap(fmt(day(k),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),e.title||(e.p&&tema(k)?tema(k).join('\n'):''),e.mood?'Ánimo: '+MOOD[e.mood-1][0]:'',e.text.trim()].filter(Boolean).join('\n')}).concat(allSlips().length?['Grateful Jar\n\n'+allSlips().map(w=>`Semana ${wnum(w)} de ${wyear(w)} (${span(w)})\n${slipAt(w).text.trim()}`).join('\n\n')]:[]).join('\n\n----------\n\n'),'Diario copiado como texto');
+$('copy').onclick=()=>ready&&clip(ids().flatMap(hojas).map(id=>{const e=at(id),k=diaDe(id),D=at(k);return[cap(fmt(day(k),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+(esLibre(id)?' · Escritura libre':''),e.title,!esLibre(id)&&escrito(id)&&tema(k)?tema(k).join('\n'):'',D.mood?'Ánimo: '+MOOD[D.mood-1][0]:'',e.text.trim()].filter(Boolean).join('\n')}).concat(allSlips().length?['Grateful Jar\n\n'+allSlips().map(w=>`Semana ${wnum(w)} de ${wyear(w)} (${span(w)})\n${slipAt(w).text.trim()}`).join('\n\n')]:[]).join('\n\n----------\n\n'),'Diario copiado como texto');
 $('load').onclick=()=>{if(sure)$('di').showModal();else toast('Tu diario aún se está abriendo. Prueba en unos segundos.')};
 async function bring(m,ys){
- const todo=[];for(const id in m){if(!okId(id))continue;const n=clean(m[id]),o=at(id);if(!full(n))continue;
-  const j=full(o)?join(o,n):{...n,at:n.at||Date.now()};if(['title','text','mood','fav','p'].every(f=>j[f]===o[f]))continue;P[id]={...j,base:o.base??o.at};LS.try(dk(id),P[id]);todo.push(id)}
+ m=reparte(m);const todo=[];for(const id in m){const n=m[id],o=at(id);if(!full(n))continue;
+  const j=full(o)?join(o,n):{...n,at:n.at||Date.now()};if(['title','text','mood','fav','p'].every(f=>j[f]===o[f]))continue;pasa(diaDe(id));P[id]={...j,base:o.base??o.at};LS.try(dk(id),P[id]);todo.push(id)}
  const extra=ys.filter(y=>Number.isInteger(+y)&&y>=1000&&y<=9999&&!Y[y]);if(extra.length){Y={...Y,...Object.fromEntries(extra.map(y=>[y,true]))};await store.years(Y)}
  render();let good=true;for(let i=0;i<todo.length;i+=8)for(const r of await Promise.all(todo.slice(i,i+8).map(flush)))good&&=r;return{n:todo.length,good}}
 $('iform').onsubmit=async e=>{e.preventDefault();let d;try{d=JSON.parse($('ifile').files[0]?await $('ifile').files[0].text():$('itext').value)}catch{}
@@ -379,10 +393,10 @@ $('move').onclick=async e=>{e.target.disabled=true;try{const d=LD(),r=await brin
 
 /* ---------- Arranque ---------- */
 const boot={P:{}};
-setInterval(()=>{const k=key(new Date());if(k!==today){const w=monday(today);if(sel===today&&!full(at(sel)))sel=k;today=k;if(week===w&&!jediting&&w!==monday(k))week=monday(k);render()}},20000);
+setInterval(()=>{const k=key(new Date());if(k!==today){const w=monday(today);if(sel===today&&!algo(sel)){sel=k;hoja=elige(k)}today=k;if(week===w&&!jediting&&w!==monday(k))week=monday(k);render()}},20000);
 for(const n of['online','offline'])addEventListener(n,()=>{status();jarDraw()});
-const hot=window.claude?.hot;hot?.snapshot(()=>({sel,P,q:$('q').value,week,jediting}));
-const start=d=>{if(okId(d?.sel||''))sel=d.sel;$('q').value=d?.q||'';if(d?.P)boot.P=d.P;if(okW(d?.week||'')&&d.week<=monday(today))week=d.week;render();see();connect();if(d?.jediting){jediting=true;jarDraw()}};
+const hot=window.claude?.hot;hot?.snapshot(()=>({sel,hoja,P,q:$('q').value,week,jediting}));
+const start=d=>{if(okId(d?.sel||''))sel=d.sel;if(d&&'hoja'in d){hoja=d.hoja?1:0;boot.h=true}$('q').value=d?.q||'';if(d?.P)boot.P=d.P;if(okW(d?.week||'')&&d.week<=monday(today))week=d.week;render();see();connect();if(d?.jediting){jediting=true;jarDraw()}};
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script></body></html>
